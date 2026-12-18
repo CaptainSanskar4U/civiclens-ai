@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SDG11_CivicLens_SanskarThorat</title>
+  <style>
+    @page { size: A4; margin: 0.5in 0.55in; }
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; color: #0F172A; line-height: 1.48; font-size: 10pt; margin: 0; }
+    .cover-header { border-bottom: 2px solid #2563EB; padding-bottom: 10px; margin-bottom: 14px; }
+    .badge { display: inline-block; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; padding: 2px 8px; border-radius: 999px; font-size: 8pt; font-weight: 600; }
+    h1 { font-size: 19pt; margin: 8px 0 4px 0; color: #0F172A; }
+    .meta { font-size: 9pt; color: #475569; }
+    h2 { font-size: 12pt; color: #1E3A8A; border-bottom: 1px solid #CBD5E1; padding-bottom: 3px; margin: 14px 0 6px 0; }
+    p, li { font-size: 9.8pt; color: #1E293B; margin: 4px 0; }
+    ul { margin: 4px 0 8px 18px; }
+    .arch-box { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; padding: 9px 12px; font-family: Consolas, monospace; font-size: 8.8pt; white-space: pre-wrap; margin: 8px 0; }
+    .shot { margin: 10px 0; page-break-inside: avoid; }
+    .shot img { width: 100%; border: 1px solid #CBD5E1; border-radius: 8px; }
+    .shot-cap { font-size: 8.8pt; color: #334155; margin-top: 4px; }
+    a { color: #2563EB; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="cover-header">
+    <span class="badge">LENOVO LEAP NEXTGEN SCHOLAR · AICTE × BHARATCARES</span>
+    <span class="badge">UN SDG 11: SUSTAINABLE CITIES &amp; COMMUNITIES</span>
+    <h1>CivicLens AI — Urban Hazard Triage &amp; Municipal Action Platform</h1>
+    <div class="meta">
+      <strong>Submitted by:</strong> Sanskar Thorat (B.Tech CSE, 2nd Year — Smt. Indira Gandhi College of Engineering, Navi Mumbai)<br/>
+      <strong>Track:</strong> Artificial Intelligence &amp; Generative AI · <strong>Platform ID:</strong> 6865424 · <strong>AICTE ID:</strong> STUaae466bf79f211793721639
+    </div>
+  </div>
+
+  <h2>1. Selected SDG and Reason for Selection</h2>
+  <p>
+    <strong>Selected SDG:</strong> United Nations Sustainable Development Goal 11 — <strong>Sustainable Cities and Communities</strong> (specifically Targets 11.2 Safe Transport, 11.5 Flood Resilience, 11.6 Urban Waste &amp; Air Quality, and 11.7 Safe Public Spaces).
+  </p>
+  <p>
+    <strong>Why This Matters:</strong> Rapid urbanization across Indian cities has outpaced manual grievance routing. Uncollected waste, open plastic burning, road craters, and clogged storm drains directly impact public health, commuter safety, and urban air quality. Empowering citizens with AI-assisted reporting bridges the gap between noticing a hazard and getting it resolved by the right municipal department.
+  </p>
+
+  <h2>2. Problem Statement</h2>
+  <ul>
+    <li><strong>What &amp; Where:</strong> Across dense urban wards in Navi Mumbai, Mumbai, Delhi, Pune, and Bengaluru, citizens encounter daily civic hazards (overflowing garbage, open waste burning, potholes, waterlogging, and broken streetlights).</li>
+    <li><strong>Who Is Affected:</strong> Daily commuters, two-wheeler riders, schoolchildren, elderly residents, and sanitation/outdoor workers.</li>
+    <li><strong>Why It Is Serious &amp; Consequences If Unsolved:</strong> Citizens rarely know which municipal department owns a specific issue or what the SLA is, leading to misrouted or unfiled complaints, prolonged vector-borne disease risks, toxic PM2.5 exposure, and preventable road accidents.</li>
+  </ul>
+
+  <h2>3. Project Objective &amp; Proposed Solution</h2>
+  <p>
+    <strong>CivicLens AI</strong> is an end-to-end, multi-agent AI web application built for citizens and municipal reviewers. A user uploads a street hazard photo (or selects a sample scenario), picks their municipality, and a <strong>3-Agent Pipeline</strong> analyzes the scene, identifies the responsible civic department, drafts a formal grievance letter, and logs it into a persistent SQLite Issue Tracker.
+  </p>
+  <div class="arch-box">User Photo / Scenario + City (NMMC / BMC / MCD / PMC / BBMP)
+   │
+   ▼
+1. HazardTriageAgent      ──► Multimodal Vision AI classifies hazard, Severity (1–10), Safety Risk &amp; SDG 11 Target
+2. MunicipalRoutingAgent  ──► Maps City + Hazard to exact Municipal Authority, Department &amp; SLA Window
+3. CitizenActionAgent     ──► Generates formal Grievance Letter + 1-click Copy / Email / Portal + SQLite Tracker</div>
+
+  <h2>4. Project Features</h2>
+  <ul>
+    <li><strong>Multimodal Vision AI Triage:</strong> Analyzes uploaded street photos using OpenRouter Vision AI (<code>nvidia/nemotron-3.5-super-vl:free</code> with automatic fallback + deterministic mode) to classify the hazard, score severity (1–10), and highlight public safety risks.</li>
+    <li><strong>Automated Municipal Routing:</strong> Maps 5 hazard categories across 5 major Indian municipalities (NMMC, BMC, MCD, PMC, BBMP) to the exact department, SLA window, and official grievance portal.</li>
+    <li><strong>Ready-to-Send Grievance Generator:</strong> Produces an editable formal complaint letter with 1-click Copy, Email App (<code>mailto:</code>), and direct Municipal Portal links.</li>
+    <li><strong>Persistent Live Issue Tracker (SQLite):</strong> Logs every submitted grievance with a unique tracking ID (<code>CL-2026-XXXX</code>), supporting city/status filtering, live status updates (<code>Reported</code> → <code>Dispatched</code> → <code>Resolved</code>), and CSV export.</li>
+    <li><strong>SDG 11 Analytics Dashboard:</strong> Tracks total logged grievances, open vs. resolved counts, average severity, and municipality/SDG target coverage in real time.</li>
+  </ul>
+
+  <h2>5. Technology Stack</h2>
+  <ul>
+    <li><strong>Generative AI / Vision:</strong> OpenRouter API (<code>nvidia/nemotron-3.5-super-vl:free</code> multimodal vision model + fallback chain)</li>
+    <li><strong>Backend &amp; Database:</strong> Python 3.13, FastAPI, Pydantic, HTTPX (async), SQLite3</li>
+    <li><strong>Frontend:</strong> HTML5, Tailwind CSS, responsive desktop &amp; mobile layout</li>
+    <li><strong>Testing:</strong> Pytest + FastAPI TestClient (5/5 automated tests passing)</li>
+  </ul>
+
+  <h2>6. Project Screenshots (Proof of Work)</h2>
+  <div class="shot">
+    <img src="screenshot_desktop.png" alt="Report and Triage Tab" />
+    <div class="shot-cap"><strong>Figure 1 — Report &amp; Triage:</strong> Shows photo evidence upload/sample scenarios, live Vision AI severity scoring (8/10), NMMC department routing, editable formal grievance draft, and 3-agent execution trace.</div>
+  </div>
+  <div class="shot">
+    <img src="screenshot_tracker.png" alt="Issue Tracker Tab" />
+    <div class="shot-cap"><strong>Figure 2 — Live Municipal Issue Tracker:</strong> Shows SQLite-persisted grievances with tracking IDs, city &amp; status filters, live status dropdowns (Reported/Dispatched/Resolved), full grievance modal, and CSV export.</div>
+  </div>
+  <div class="shot">
+    <img src="screenshot_analytics.png" alt="SDG 11 Analytics Tab" />
+    <div class="shot-cap"><strong>Figure 3 — SDG 11 Analytics:</strong> Shows live resolution metrics, average severity, municipality distribution bars, and UN SDG 11 target coverage.</div>
+  </div>
+
+  <h2>7. Open Source Repository &amp; Project Links</h2>
+  <p>
+    <strong>GitHub Repository:</strong> <a href="https://github.com/CaptainSanskar4U/civiclens-ai">https://github.com/CaptainSanskar4U/civiclens-ai</a><br/>
+    Includes full source code, setup instructions (<code>README.md</code>), <code>requirements.txt</code>, and automated <code>pytest</code> suite.
+  </p>
+
+  <h2>8. Future Scope &amp; Conclusion</h2>
+  <ul>
+    <li><strong>Future Scope:</strong> Automatic GPS EXIF extraction from smartphone photos for exact ward-level pinning, multilingual grievance drafts (Marathi, Hindi, Kannada), and direct WhatsApp/311 API integration.</li>
+    <li><strong>Conclusion &amp; Summary:</strong> CivicLens AI demonstrates how multimodal Vision LLMs and structured multi-agent workflows can turn everyday citizen observations into fast, accountable municipal action aligned with UN SDG 11.</li>
+  </ul>
+</body>
+</html>

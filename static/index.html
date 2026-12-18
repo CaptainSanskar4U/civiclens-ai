@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CivicLens — Urban Hazard Triage &amp; Municipal Tracker (UN SDG 11)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', -apple-system, sans-serif; background: #F8FAFC; color: #0F172A; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
+    .nav-tab { padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #475569; transition: all 140ms; white-space: nowrap; }
+    .nav-tab:hover { background: #F1F5F9; color: #0F172A; }
+    .nav-tab.active { background: #0F172A; color: #FFFFFF; }
+    .scenario-btn.active { border-color: #2563EB; background: #EFF6FF; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Top App Navbar -->
+  <nav class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 sm:py-0 sm:h-16 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">CL</div>
+          <div>
+            <span class="font-semibold text-slate-900 text-base tracking-tight">CivicLens</span>
+            <span class="ml-2 text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium border border-blue-200">UN SDG 11</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 overflow-x-auto pb-0.5 sm:pb-0">
+        <button type="button" onclick="switchTab('report')" id="tab-report" class="nav-tab active">Report &amp; Triage</button>
+        <button type="button" onclick="switchTab('tracker')" id="tab-tracker" class="nav-tab flex items-center gap-1.5">
+          <span>Issue Tracker</span>
+          <span id="trackerCountBadge" class="text-[11px] px-1.5 rounded-full bg-slate-200 text-slate-800 mono">0</span>
+        </button>
+        <button type="button" onclick="switchTab('analytics')" id="tab-analytics" class="nav-tab">SDG Analytics</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-xl"></div>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+    <!-- TAB 1: REPORT & TRIAGE -->
+    <div id="view-report" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left: Input Form -->
+      <div class="lg:col-span-5 space-y-4">
+        <div class="card p-4 sm:p-5 space-y-4">
+          <div>
+            <h1 class="text-base font-semibold text-slate-900">1. Report Urban Hazard</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Upload a street photo or pick a sample case to run the 3-agent triage.</p>
+          </div>
+
+          <!-- City Selector -->
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1.5">Municipality / City</label>
+            <select id="citySelect" onchange="runPipeline()" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="Navi Mumbai">Navi Mumbai (NMMC)</option>
+              <option value="Mumbai">Mumbai (BMC)</option>
+              <option value="Delhi">Delhi (MCD)</option>
+              <option value="Pune">Pune (PMC)</option>
+              <option value="Bengaluru">Bengaluru (BBMP)</option>
+            </select>
+          </div>
+
+          <!-- Photo Upload / Live Preview -->
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1.5">Hazard Photo Evidence</label>
+            <label for="imageInput" class="block relative overflow-hidden border border-slate-300 hover:border-blue-500 rounded-xl cursor-pointer transition bg-slate-50 group">
+              <input id="imageInput" type="file" accept="image/*" class="hidden" />
+              <div id="previewEmpty" class="p-6 text-center">
+                <p class="text-xs font-medium text-slate-700">Click to upload photo (JPG/PNG)</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Or select a sample scenario below</p>
+              </div>
+              <div id="previewLoaded" class="hidden relative">
+                <img id="previewImg" class="w-full h-44 object-cover" alt="Hazard scene preview" />
+                <div class="px-3 py-2 bg-white/95 border-t border-slate-200 flex items-center justify-between gap-2">
+                  <p id="previewName" class="text-[11px] text-slate-700 truncate font-medium"></p>
+                  <span class="text-[10px] text-blue-600 font-semibold shrink-0 group-hover:underline">Change Photo</span>
+                </div>
+              </div>
+            </label>
+          </div>
+
+          <!-- Quick Test Cases with Thumbnails -->
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1.5">Quick Test Scenarios</label>
+            <div id="sampleList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
+
+          <form id="hazardForm" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Exact Street / Ward / Landmark</label>
+              <input id="locationDetail" type="text" required class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Sector 4, Ghansoli Station Road" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Description / Citizen Note</label>
+              <textarea id="noteInput" rows="2" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Describe the issue..."></textarea>
+            </div>
+
+            <details class="text-xs text-slate-500">
+              <summary class="cursor-pointer hover:text-slate-800">Optional: OpenRouter Vision API Key</summary>
+              <input id="apiKeyInput" type="password" class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 mt-2" placeholder="sk-or-v1-... (leave blank for built-in mode)" />
+            </details>
+
+            <button id="analyzeBtn" type="submit" class="w-full py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+              Run 3-Agent Analysis
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Right: Triage Result & Submit to DB -->
+      <div class="lg:col-span-7 space-y-4">
+        <!-- Agent 1 & 2 Summary -->
+        <div class="card p-4 sm:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
+            <div class="min-w-0 flex-1">
+              <span id="sdgTarget" class="inline-block text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">—</span>
+              <h2 id="triageLabel" class="text-lg sm:text-xl font-bold text-slate-900 mt-2">—</h2>
+              <p id="observationText" class="text-xs text-slate-600 mt-1">—</p>
+            </div>
+            <div class="text-right shrink-0 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2">
+              <p class="text-[10px] font-semibold uppercase text-red-700">Severity</p>
+              <p class="text-2xl font-bold text-red-700 mono"><span id="severityNum">—</span>/10</p>
+              <p id="priorityBadge" class="text-[11px] font-semibold text-red-600">—</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 text-xs">
+            <div>
+              <p class="text-slate-500">Municipal Authority</p>
+              <p id="authorityText" class="font-semibold text-slate-900 mt-0.5">—</p>
+            </div>
+            <div>
+              <p class="text-slate-500">Target Department</p>
+              <p id="deptText" class="font-medium text-slate-800 mt-0.5">—</p>
+            </div>
+            <div>
+              <p class="text-slate-500">SLA Window</p>
+              <p id="slaText" class="font-semibold text-blue-700 mt-0.5 mono">—</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Agent 3: Editable Grievance + Submit to Live Tracker -->
+        <div class="card p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">Generated Municipal Grievance</h3>
+              <p class="text-xs text-slate-500">Review or edit below, then log to the Issue Tracker or send via email.</p>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" onclick="copyComplaint()" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 hover:bg-slate-100 transition">Copy</button>
+              <a id="mailtoLink" href="#" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 hover:bg-slate-100 transition">Email App</a>
+              <a id="portalLink" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 hover:bg-slate-100 transition">Portal ↗</a>
+            </div>
+          </div>
+
+          <input id="subjectInput" type="text" class="w-full px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <textarea id="complaintBox" rows="8" class="w-full p-3 text-xs mono rounded-lg border border-slate-300 bg-slate-50 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <span id="modeBadge" class="text-[11px] text-slate-500 mono">—</span>
+            <button type="button" onclick="submitToTracker()" id="submitDbBtn" class="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shadow-sm">
+              Submit &amp; Log to Issue Tracker →
+            </button>
+          </div>
+        </div>
+
+        <!-- Collapsible Pipeline Trace -->
+        <details class="card p-4">
+          <summary class="cursor-pointer text-xs font-semibold text-slate-700 flex items-center justify-between">
+            <span>Inspect 3-Agent Execution Trace</span>
+            <span id="traceSummary" class="mono text-slate-500 font-normal">—</span>
+          </summary>
+          <div id="traceList" class="mt-3 space-y-2 border-t border-slate-200 pt-3"></div>
+        </details>
+      </div>
+    </div>
+
+    <!-- TAB 2: LIVE ISSUE TRACKER (SQLite DB) -->
+    <div id="view-tracker" class="hidden space-y-4">
+      <div class="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">Live Municipal Issue Tracker</h2>
+          <p class="text-xs text-slate-500">Persistent SQLite database — filter issues, update resolution status, or export CSV.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterCity" onchange="loadGrievances()" class="px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white">
+            <option value="">All Cities</option>
+            <option value="Navi Mumbai">Navi Mumbai</option>
+            <option value="Mumbai">Mumbai</option>
+            <option value="Delhi">Delhi</option>
+            <option value="Pune">Pune</option>
+            <option value="Bengaluru">Bengaluru</option>
+          </select>
+          <select id="filterStatus" onchange="loadGrievances()" class="px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white">
+            <option value="">All Statuses</option>
+            <option value="Reported">Reported</option>
+            <option value="Dispatched">Dispatched</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+          <button type="button" onclick="resetFilters()" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 hover:bg-slate-100">Reset</button>
+          <button type="button" onclick="exportCsv()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="card overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[760px]">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50 text-[11px] uppercase text-slate-500">
+              <th class="py-3 px-4">ID</th>
+              <th class="py-3 px-4">Hazard &amp; Location</th>
+              <th class="py-3 px-4">Authority &amp; Dept</th>
+              <th class="py-3 px-4">Severity</th>
+              <th class="py-3 px-4">Status Control</th>
+              <th class="py-3 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="trackerTableBody" class="divide-y divide-slate-200 text-xs"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3: SDG 11 ANALYTICS -->
+    <div id="view-analytics" class="hidden space-y-5">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div class="card p-4">
+          <p class="text-xs text-slate-500">Total Logged Grievances</p>
+          <p id="statTotal" class="text-2xl font-bold text-slate-900 mt-1 mono">0</p>
+        </div>
+        <div class="card p-4">
+          <p class="text-xs text-slate-500">Open / Dispatched</p>
+          <p id="statOpen" class="text-2xl font-bold text-amber-600 mt-1 mono">0</p>
+        </div>
+        <div class="card p-4">
+          <p class="text-xs text-slate-500">Resolved Cases</p>
+          <p id="statResolved" class="text-2xl font-bold text-emerald-600 mt-1 mono">0</p>
+        </div>
+        <div class="card p-4">
+          <p class="text-xs text-slate-500">Average Severity</p>
+          <p id="statAvgSev" class="text-2xl font-bold text-red-600 mt-1 mono">0/10</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="card p-5">
+          <h3 class="text-sm font-semibold text-slate-900 mb-3">Issues by Municipality</h3>
+          <div id="cityBreakdown" class="space-y-3 text-xs"></div>
+        </div>
+        <div class="card p-5">
+          <h3 class="text-sm font-semibold text-slate-900 mb-3">UN SDG 11 Target Coverage</h3>
+          <div id="sdgBreakdown" class="space-y-3 text-xs"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Modal for Viewing Full Grievance -->
+  <div id="detailModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="card max-w-xl w-full p-5 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2 gap-3">
+        <h3 id="modalTitle" class="text-sm font-semibold text-slate-900 truncate">Grievance Details</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="copyModalText()" class="text-xs px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100">Copy</button>
+          <button type="button" onclick="document.getElementById('detailModal').classList.add('hidden')" class="text-xs text-slate-500 hover:text-slate-900">Close ✕</button>
+        </div>
+      </div>
+      <pre id="modalBody" class="text-xs mono whitespace-pre-wrap bg-slate-50 p-3 rounded-lg border border-slate-200 max-h-80 overflow-y-auto"></pre>
+    </div>
+  </div>
+
+  <script>
+    let activeSampleId = 'garbage_ghansoli';
+    let uploadedFile = null;
+    let lastAnalysis = null;
+    let grievancesCache = [];
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function switchTab(name) {
+      ['report', 'tracker', 'analytics'].forEach(tab => {
+        document.getElementById(`view-${tab}`).classList.toggle('hidden', tab !== name);
+        document.getElementById(`tab-${tab}`).classList.toggle('active', tab === name);
+      });
+      if (name === 'tracker' || name === 'analytics') loadGrievances();
+    }
+
+    document.getElementById('imageInput').addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      uploadedFile = file;
+      activeSampleId = '';
+      document.querySelectorAll('.scenario-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('previewEmpty').classList.add('hidden');
+      document.getElementById('previewLoaded').classList.remove('hidden');
+      document.getElementById('previewImg').src = URL.createObjectURL(file);
+      document.getElementById('previewName').textContent = `Uploaded: ${file.name} (${Math.round(file.size / 1024)} KB)`;
+      runPipeline();
+    });
+
+    function selectSample(s) {
+      uploadedFile = null;
+      activeSampleId = s.id;
+      document.querySelectorAll('.scenario-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.id === s.id);
+      });
+      document.getElementById('citySelect').value = s.city;
+      document.getElementById('locationDetail').value = s.location_detail;
+      document.getElementById('noteInput').value = s.note;
+      if (s.image_url) {
+        document.getElementById('previewEmpty').classList.add('hidden');
+        document.getElementById('previewLoaded').classList.remove('hidden');
+        document.getElementById('previewImg').src = s.image_url;
+        document.getElementById('previewName').textContent = `Sample Evidence: ${s.title} (${s.city})`;
+      }
+      runPipeline();
+    }
+
+    async function loadScenarios() {
+      const res = await fetch('/api/scenarios');
+      const data = await res.json();
+      const list = document.getElementById('sampleList');
+      list.innerHTML = data.scenarios.map(s => `
+        <button type="button" data-id="${s.id}" onclick='selectSample(${JSON.stringify(s).replace(/'/g, "&#39;")})' class="scenario-btn p-2 text-left rounded-lg border border-slate-200 hover:border-blue-500 transition flex items-center gap-2.5">
+          <img src="${s.image_url}" alt="${s.title}" class="w-10 h-10 rounded-md object-cover shrink-0 border border-slate-200" />
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-slate-800 truncate">${s.title}</p>
+            <p class="text-[11px] text-slate-500 truncate">${s.city} · Sev ${s.severity}/10</p>
+          </div>
+        </button>
+      `).join('');
+      if (data.scenarios.length) selectSample(data.scenarios[0]);
+      loadGrievances();
+    }
+
+    async function runPipeline(e) {
+      if (e) e.preventDefault();
+      const btn = document.getElementById('analyzeBtn');
+      btn.textContent = 'Analyzing...';
+      btn.disabled = true;
+
+      const fd = new FormData();
+      fd.append('city', document.getElementById('citySelect').value);
+      fd.append('location_detail', document.getElementById('locationDetail').value);
+      fd.append('note', document.getElementById('noteInput').value);
+      fd.append('sample_id', activeSampleId);
+      fd.append('api_key', document.getElementById('apiKeyInput').value.trim());
+      if (uploadedFile) fd.append('image', uploadedFile);
+
+      try {
+        const res = await fetch('/api/analyze-hazard', { method: 'POST', body: fd });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || 'Analysis failed');
+        lastAnalysis = d;
+
+        document.getElementById('triageLabel').textContent = d.triage.category_label;
+        document.getElementById('sdgTarget').textContent = d.triage.sdg_target;
+        document.getElementById('severityNum').textContent = d.triage.severity;
+        document.getElementById('priorityBadge').textContent = d.triage.priority_label;
+        document.getElementById('observationText').textContent = d.triage.observation;
+
+        document.getElementById('authorityText').textContent = d.routing.authority;
+        document.getElementById('deptText').textContent = d.routing.department;
+        document.getElementById('slaText').textContent = d.routing.sla;
+
+        document.getElementById('subjectInput').value = d.complaint.subject;
+        document.getElementById('complaintBox').value = d.complaint.body;
+        document.getElementById('portalLink').href = d.routing.portal;
+        document.getElementById('mailtoLink').href =
+          `mailto:${encodeURIComponent(d.routing.email)}?subject=${encodeURIComponent(d.complaint.subject)}&body=${encodeURIComponent(d.complaint.body)}`;
+
+        const totalMs = d.trace.reduce((s, t) => s + t.duration_ms, 0).toFixed(0);
+        document.getElementById('modeBadge').textContent = `${d.mode} · ${totalMs} ms`;
+        document.getElementById('traceSummary').textContent = `${d.trace.length} agents · ${totalMs} ms`;
+        document.getElementById('traceList').innerHTML = d.trace.map(t => `
+          <div class="flex items-start justify-between gap-3 text-xs border-b border-slate-100 pb-1.5 last:border-b-0">
+            <div>
+              <span class="font-semibold text-slate-800 mono">${t.step}. ${t.agent}</span>
+              <p class="text-slate-600">${t.output_summary}</p>
+            </div>
+            <span class="text-slate-400 mono whitespace-nowrap">${t.duration_ms} ms</span>
+          </div>
+        `).join('');
+      } finally {
+        btn.textContent = 'Run 3-Agent Analysis';
+        btn.disabled = false;
+      }
+    }
+
+    async function submitToTracker() {
+      if (!lastAnalysis) return;
+      const loc = document.getElementById('locationDetail').value.trim() || lastAnalysis.routing.city;
+      const payload = {
+        city: lastAnalysis.routing.city,
+        location_detail: loc,
+        category: lastAnalysis.triage.category,
+        category_label: lastAnalysis.triage.category_label,
+        severity: lastAnalysis.triage.severity,
+        sdg_target: lastAnalysis.triage.sdg_target,
+        authority: lastAnalysis.routing.authority,
+        department: lastAnalysis.routing.department,
+        sla: lastAnalysis.routing.sla,
+        subject: document.getElementById('subjectInput').value,
+        body: document.getElementById('complaintBox').value,
+      };
+      const res = await fetch('/api/grievances', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const created = await res.json();
+      if (!res.ok) return showToast('Error saving grievance');
+      showToast(`Logged ${created.tracking_id} to Issue Tracker!`);
+      await loadGrievances();
+      switchTab('tracker');
+    }
+
+    function statusSelectClass(status) {
+      if (status === 'Resolved') return 'border-emerald-300 bg-emerald-50 text-emerald-800';
+      if (status === 'Dispatched') return 'border-blue-300 bg-blue-50 text-blue-800';
+      return 'border-amber-300 bg-amber-50 text-amber-800';
+    }
+
+    async function loadGrievances() {
+      const city = document.getElementById('filterCity')?.value || '';
+      const status = document.getElementById('filterStatus')?.value || '';
+      const res = await fetch(`/api/grievances?city=${encodeURIComponent(city)}&status=${encodeURIComponent(status)}`);
+      const data = await res.json();
+      grievancesCache = data.items;
+      document.getElementById('trackerCountBadge').textContent = data.total;
+
+      const tbody = document.getElementById('trackerTableBody');
+      tbody.innerHTML = data.items.length
+        ? data.items.map(g => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-3 px-4 mono font-semibold text-blue-700 whitespace-nowrap">${g.tracking_id}</td>
+              <td class="py-3 px-4">
+                <p class="font-semibold text-slate-900">${g.category_label}</p>
+                <p class="text-slate-500">${g.location_detail} (${g.city})</p>
+              </td>
+              <td class="py-3 px-4">
+                <p class="font-medium text-slate-800">${g.authority}</p>
+                <p class="text-slate-500">${g.department} · SLA: ${g.sla}</p>
+              </td>
+              <td class="py-3 px-4">
+                <span class="mono font-semibold px-2 py-0.5 rounded-full ${g.severity >= 9 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'}">${g.severity}/10</span>
+              </td>
+              <td class="py-3 px-4">
+                <select onchange="updateStatus(${g.id}, this.value)" class="px-2.5 py-1 text-xs rounded-md border font-medium ${statusSelectClass(g.status)}">
+                  <option value="Reported" ${g.status === 'Reported' ? 'selected' : ''}>Reported</option>
+                  <option value="Dispatched" ${g.status === 'Dispatched' ? 'selected' : ''}>Dispatched</option>
+                  <option value="Resolved" ${g.status === 'Resolved' ? 'selected' : ''}>Resolved</option>
+                </select>
+              </td>
+              <td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+                <button type="button" onclick="viewGrievance(${g.id})" class="text-blue-600 hover:underline font-medium">View</button>
+                <button type="button" onclick="deleteItem(${g.id})" class="text-red-600 hover:underline font-medium">Delete</button>
+              </td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="6" class="py-8 text-center text-slate-500">No grievances match the current filter. <button onclick="resetFilters()" class="text-blue-600 underline ml-1">Reset filters</button></td></tr>';
+
+      renderAnalytics(data.items);
+    }
+
+    function resetFilters() {
+      document.getElementById('filterCity').value = '';
+      document.getElementById('filterStatus').value = '';
+      loadGrievances();
+    }
+
+    async function updateStatus(id, status) {
+      await fetch(`/api/grievances/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      showToast(`Status updated to ${status}`);
+      loadGrievances();
+    }
+
+    async function deleteItem(id) {
+      await fetch(`/api/grievances/${id}`, { method: 'DELETE' });
+      showToast('Grievance deleted');
+      loadGrievances();
+    }
+
+    function viewGrievance(id) {
+      const g = grievancesCache.find(x => x.id === id);
+      if (!g) return;
+      document.getElementById('modalTitle').textContent = `${g.tracking_id} — ${g.category_label}`;
+      document.getElementById('modalBody').textContent = g.body;
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function copyModalText() {
+      navigator.clipboard.writeText(document.getElementById('modalBody').textContent);
+      showToast('Grievance copied');
+    }
+
+    function renderBars(containerId, counts, total, barColor) {
+      const entries = Object.entries(counts);
+      document.getElementById(containerId).innerHTML = entries.length
+        ? entries.map(([label, count]) => {
+            const pct = total ? Math.round((count / total) * 100) : 0;
+            return `
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-700 font-medium truncate pr-2">${label}</span>
+                  <span class="mono font-semibold text-slate-900 shrink-0">${count} (${pct}%)</span>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full ${barColor} rounded-full" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('')
+        : '<p class="text-slate-500">No data</p>';
+    }
+
+    function renderAnalytics(items) {
+      const total = items.length;
+      const resolved = items.filter(x => x.status === 'Resolved').length;
+      const open = total - resolved;
+      const avg = total ? (items.reduce((s, x) => s + x.severity, 0) / total).toFixed(1) : '0';
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statOpen').textContent = open;
+      document.getElementById('statResolved').textContent = resolved;
+      document.getElementById('statAvgSev').textContent = `${avg}/10`;
+
+      const byCity = {};
+      const bySdg = {};
+      items.forEach(x => {
+        byCity[x.city] = (byCity[x.city] || 0) + 1;
+        bySdg[x.sdg_target] = (bySdg[x.sdg_target] || 0) + 1;
+      });
+
+      renderBars('cityBreakdown', byCity, total, 'bg-blue-600');
+      renderBars('sdgBreakdown', bySdg, total, 'bg-emerald-600');
+    }
+
+    function exportCsv() {
+      const headers = ['tracking_id', 'city', 'location_detail', 'category_label', 'severity', 'authority', 'department', 'sla', 'status', 'created_at'];
+      const rows = [headers.join(','), ...grievancesCache.map(g => headers.map(h => `"${String(g[h]).replace(/"/g, '""')}"`).join(','))];
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'CivicLens_Grievances.csv';
+      a.click();
+    }
+
+    function copyComplaint() {
+      navigator.clipboard.writeText(document.getElementById('complaintBox').value);
+      showToast('Grievance text copied to clipboard');
+    }
+
+    document.getElementById('hazardForm').addEventListener('submit', runPipeline);
+    window.addEventListener('DOMContentLoaded', loadScenarios);
+  </script>
+</body>
+</html>
